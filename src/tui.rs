@@ -371,6 +371,10 @@ fn help_lines() -> Vec<Line<'static>> {
             Span::styled(": To use a command", Style::default()),
         ]),
         Line::from(vec![
+            Span::styled("/load                    ", Style::default().add_modifier(Modifier::BOLD)),
+            Span::styled(": To load autojoin config", Style::default()),
+        ]),
+        Line::from(vec![
             Span::styled("message styling Bold     ", Style::default().add_modifier(Modifier::BOLD)),
             Span::styled(": ctrl + 'b'", Style::default()),
         ]),
