@@ -88,6 +88,7 @@ The application also tracks each channels users. So far it is only showing modes
 ** Visual Notifications
 The channel list displays a notification "!" when something have happened and it is not the current active channel.
 It doesnt show notifications for "Status", as it is usually generic server responses.
+
 [[/Images/notification.png]]
 
 ** List command
