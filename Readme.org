@@ -105,8 +105,8 @@ Use Up and Down to scroll prompt history.
 * Commands/Keybinds
 - ~/connect Ip/servername~ It defaults to port 6667 so it is not needed in the connect
 - ~/twitch_connect~ Remember to supply twich nick and oauth in config
-- ~/join \#channel~ Join a channel on a server
-- ~/part \#channel~ Leave channel
+- ~/join #channel~ Join a channel on a server
+- ~/part #channel~ Leave channel
 - ~/disconnect Ip/servername~ Disconnect from a server, use the name in channel overvie if in doubt.
 - ~/list (/alis)~ As regular irc, it differs from server to server so check how it works.
 - ~/swap 'number'~ Swap to another channel view based on the number in channel overview
