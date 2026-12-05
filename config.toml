@@ -17,3 +17,7 @@ ip = ""
 nick = ""
 channels = [""]
 
+[autologin.1]
+ip = ""
+nick = ""
+password = ""

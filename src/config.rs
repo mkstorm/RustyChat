@@ -1,11 +1,11 @@
-use std::{collections::HashMap, fs, path::Path};
-use serde::Deserialize;
 use crate::app::App;
-use crate::stream::{ServerId, NetEvent};
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
-use crate::app::ServerData;
 use crate::app::ChannelData;
+use crate::app::ServerData;
+use crate::stream::{NetEvent, ServerId};
+use serde::Deserialize;
+use std::collections::btree_map::Entry;
+use std::collections::BTreeMap;
+use std::{collections::HashMap, fs, path::Path};
 
 // Root struct, all sections optional
 #[derive(Debug, Deserialize)]
@@ -14,6 +14,7 @@ struct Config {
     theme: Option<Theme>,
     twitch: Option<Twitch>,
     autojoin: Option<AutoJoin>,
+    autologin: Option<AutoLogin>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -49,6 +50,19 @@ struct Server {
     channels: Vec<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct AutoLoginServer {
+    pub ip: String,
+    pub nick: String,
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct AutoLogin {
+    #[serde(flatten)]
+    servers: HashMap<String, AutoLoginServer>,
+}
+
 fn read_file() -> Result<Config, Box<dyn std::error::Error>> {
     let mut path = dirs_next::home_dir().expect("could not find home dir");
     path.push(".config/rustychat/config.toml");
@@ -65,7 +79,7 @@ fn read_file() -> Result<Config, Box<dyn std::error::Error>> {
 
 pub fn read_config(app: &mut App) {
     let config_result = read_file();
-    
+
     match config_result {
         Ok(config) => {
             if let Some(conf) = &config.config {
@@ -79,29 +93,30 @@ pub fn read_config(app: &mut App) {
         }
         Err(_e) => {}
     }
-    
 }
 
 pub fn read_twitch() -> (String, String) {
     let config_result = read_file();
-    
+
     match config_result {
         Ok(twitch) => {
             if let Some(tw) = &twitch.twitch {
                 return (tw.nick.clone(), tw.oauth.clone());
             } else {
                 //No Config Section Found
-                return("Twitch Entry not found".to_string(), "Error".to_string())
-            
+                return ("Twitch Entry not found".to_string(), "Error".to_string());
             }
         }
-        Err(_e) => {("Twitch Entry not found".to_string(), "Error".to_string())}
+        Err(_e) => ("Twitch Entry not found".to_string(), "Error".to_string()),
     }
 }
 
-pub async fn read_autojoin (app: &mut App, net_tx: &tokio::sync::mpsc::UnboundedSender<(ServerId, NetEvent)>) {
+pub async fn read_autojoin(
+    app: &mut App,
+    net_tx: &tokio::sync::mpsc::UnboundedSender<(ServerId, NetEvent)>,
+) {
     let config_result = read_file();
-    
+
     match config_result {
         Ok(autojoin) => {
             if let Some(auto) = &autojoin.autojoin {
@@ -111,11 +126,24 @@ pub async fn read_autojoin (app: &mut App, net_tx: &tokio::sync::mpsc::Unbounded
                     let server_id: String = server.ip.to_string();
                     let addr: String = server_id.clone() + &port;
 
-                    if app.stream_mgr.connect(server_id.clone(), addr.to_string(), net_tx.clone(), server.nick.clone(), app.real.clone(), "".to_string()).await {
+                    if app
+                        .stream_mgr
+                        .connect(
+                            server_id.clone(),
+                            addr.to_string(),
+                            net_tx.clone(),
+                            server.nick.clone(),
+                            app.real.clone(),
+                            "".to_string(),
+                        )
+                        .await
+                    {
+                        app.autojoin_servers.insert(server_id.clone());
+
                         match app.server_list.entry(server_id.clone()) {
                             Entry::Occupied(o) => o.into_mut(),
                             Entry::Vacant(v) => {
-                            // Create a new HashMap with the "Status" channel already inserted
+                                // Create a new HashMap with the "Status" channel already inserted
                                 let mut channels = BTreeMap::new();
                                 channels.insert("Status".to_string(), ChannelData::default());
                                 v.insert(ServerData {
@@ -127,9 +155,12 @@ pub async fn read_autojoin (app: &mut App, net_tx: &tokio::sync::mpsc::Unbounded
                         app.active_server = server_id.clone();
                         app.active_channel = "Status".to_string();
                         app.active_nick = server.nick.clone();
-                        if let Some(server) =  app.server_list.get_mut(&server_id) {
+                        if let Some(server) = app.server_list.get_mut(&server_id) {
                             if let Some(channel) = server.channels.get_mut(&"Status".to_string()) {
-                                channel.chat_list.push(("System".to_string(),String::from(format!("<connecting to {}>", addr))));
+                                channel.chat_list.push((
+                                    "System".to_string(),
+                                    String::from(format!("<connecting to {}>", addr)),
+                                ));
                             }
                         }
                     }
@@ -140,18 +171,22 @@ pub async fn read_autojoin (app: &mut App, net_tx: &tokio::sync::mpsc::Unbounded
         }
         Err(_e) => {}
     }
-} 
+}
 
-pub fn autojoin_channel (app: &mut App, server_id: ServerId) {
+pub fn autojoin_channel(app: &mut App, server_id: ServerId) {
+    if !app.autojoin_servers.contains(&server_id) {
+        return;
+    }
+
     let config_result = read_file();
-    
     match config_result {
         Ok(autojoin) => {
             if let Some(auto) = &autojoin.autojoin {
                 for (_, server) in &auto.servers {
                     if server.ip == server_id {
                         for channel in server.channels.clone() {
-                            app.stream_mgr.send_line(server_id.clone(), "JOIN ".to_string() + &channel);
+                            app.stream_mgr
+                                .send_line(server_id.clone(), "JOIN ".to_string() + &channel);
                         }
                     }
                 }
@@ -161,17 +196,60 @@ pub fn autojoin_channel (app: &mut App, server_id: ServerId) {
     }
 }
 
-pub fn read_theme (app: &mut App) {
+pub fn load_autologin(app: &mut App, server_id: ServerId) -> bool {
     let config_result = read_file();
-    
+
+    match config_result {
+        Ok(config) => {
+            if let Some(autologin) = &config.autologin {
+                for (_, server) in &autologin.servers {
+                    if server.ip == server_id {
+                        app.autologin_servers.insert(
+                            server_id.clone(),
+                            //NickServLogin {
+                            (server.nick.clone(), server.password.clone()), //},
+                        );
+                        return true;
+                    }
+                }
+            }
+        }
+        Err(_e) => {}
+    }
+    false
+}
+
+pub fn autologin_nickserv(app: &mut App, server_id: ServerId) {
+    if let Some((nick, password)) = app.autologin_servers.get(&server_id) {
+        app.stream_mgr.send_line(
+            server_id.clone(),
+            format!("PRIVMSG NickServ :IDENTIFY {} {}", nick, password),
+        );
+    }
+}
+
+pub fn read_theme(app: &mut App) {
+    let config_result = read_file();
+
     match config_result {
         Ok(theme) => {
             if let Some(colors) = &theme.theme {
-                let [fgr, fgg, fgb]: [u8; 3] = colors.fg.as_slice().try_into().unwrap_or([255,238,140]);
-                let [bgr, bgg, bgb]: [u8; 3] = colors.bg.as_slice().try_into().unwrap_or([47,50,54]);
-                let [notr, notg, notb]: [u8; 3] = colors.notification.as_slice().try_into().unwrap_or([140, 255, 238]);
-                let [highr, highg, highb]: [u8; 3] = colors.highlight.as_slice().try_into().unwrap_or([238, 140, 255]);
-                let [txtr, txtg, txtb]: [u8; 3] = colors.text.as_slice().try_into().unwrap_or([255, 255, 255]);
+                let [fgr, fgg, fgb]: [u8; 3] =
+                    colors.fg.as_slice().try_into().unwrap_or([255, 238, 140]);
+                let [bgr, bgg, bgb]: [u8; 3] =
+                    colors.bg.as_slice().try_into().unwrap_or([47, 50, 54]);
+                let [notr, notg, notb]: [u8; 3] = colors
+                    .notification
+                    .as_slice()
+                    .try_into()
+                    .unwrap_or([140, 255, 238]);
+                let [highr, highg, highb]: [u8; 3] = colors
+                    .highlight
+                    .as_slice()
+                    .try_into()
+                    .unwrap_or([238, 140, 255]);
+                let [txtr, txtg, txtb]: [u8; 3] =
+                    colors.text.as_slice().try_into().unwrap_or([255, 255, 255]);
 
                 app.style_fg = (fgr, fgg, fgb);
                 app.style_bg = (bgr, bgg, bgb);

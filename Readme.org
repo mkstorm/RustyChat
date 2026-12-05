@@ -24,18 +24,13 @@
 RustyChat is an Irc client written in rust.
 It is the first project i have written in rust, and it is supposed to be a learning experience.
 The client is using Ratatui as the tui frontend.
-
-It also implements async server connections using tokio.
-
-It connects as default to port 6667, i havent tested on other ports, and likely wouldnt work on any other.
-
-I have implemented the most common Irc commands and server responses, far from all of the commands are represented.
-
-It is possible to connect to twitch chat through the client, it requires Twitch nickname and oauth set in the config.
+- It implements async server connections using tokio.
+- It connects as default to port 6667, i havent tested on other ports, and likely wouldnt work on any other.
+- I have implemented the most common Irc commands and server responses, far from all of the commands are represented.
+- It is possible to connect to twitch chat through the client, it requires Twitch nickname and oauth set in the config.
 
 This is the first pass of the application, The code need to be cleaned up and needs comments, as right now some of it is
 a bit messy.
-
 Below the application is explained, otherwise there is an in app help list.
 
 * Features
@@ -74,7 +69,10 @@ It is also possible to send /msg nick message to start a private conversation yo
 The config file has theme options for text, foreground, background and more.
 
 ** Autoconnect
-It is also possible in the config to set servers and channels to autoconnect on command.
+It is also possible in the config to set servers and channels to autoconnect and autojoin on a command.
+
+** Identification
+As with autoconnect it is possible to define a login through ~NickServ~ in the config. It works for manual connections as well as for autoconnect.
 
 ** Twitch Chat connection
 If Twitch nick and oauth token is present in the config, you can connect to the twitch chat servers and join channels to chat.
@@ -169,4 +167,13 @@ There can also be multiple autojoins just increment the number:
 ip = ""
 nick = ""
 channels = [""]
+#+end_src
+
+Auto identify with Nickserv. Same as autoconnect just increment and there can be logins for multiple servers.
+
+#+begin_src toml
+[autologin.1]
+ip = ""
+nick = ""
+password = ""
 #+end_src

@@ -1,14 +1,13 @@
-use ratatui::text::Span;
-use unicode_width::UnicodeWidthChar;
-use ratatui::style::Style;
+use crate::app::App;
+use crate::cursor;
 use ratatui::style::Color;
 use ratatui::style::Modifier;
-use crate::app::App;
+use ratatui::style::Style;
 use ratatui::text::Line;
-use textwrap::{wrap, Options};
+use ratatui::text::Span;
 use std::borrow::Cow;
-use crate::cursor;
-
+use textwrap::{wrap, Options};
+use unicode_width::UnicodeWidthChar;
 
 #[derive(Clone)]
 struct StyleState {
@@ -19,18 +18,27 @@ struct StyleState {
 impl StyleState {
     pub fn as_style(&self, base: Style) -> Style {
         let mut style = base;
-        if self.bold        { style = style.add_modifier(Modifier::BOLD); }
-        if self.italic      { style = style.add_modifier(Modifier::ITALIC); }
-        if self.underline   { style = style.add_modifier(Modifier::UNDERLINED); }
+        if self.bold {
+            style = style.add_modifier(Modifier::BOLD);
+        }
+        if self.italic {
+            style = style.add_modifier(Modifier::ITALIC);
+        }
+        if self.underline {
+            style = style.add_modifier(Modifier::UNDERLINED);
+        }
         style
     }
 }
 impl Default for StyleState {
     fn default() -> Self {
-        Self { bold:false, italic:false, underline:false }
+        Self {
+            bold: false,
+            italic: false,
+            underline: false,
+        }
     }
 }
-
 
 fn parse_color_code(app: &App, code: &str) -> Option<Color> {
     match code {
@@ -53,17 +61,26 @@ fn parse_color_code(app: &App, code: &str) -> Option<Color> {
         _ => {
             let (bgr, bgg, bgb) = app.style_bg;
             Some(Color::Rgb(bgr, bgg, bgb))
-        },
+        }
     }
 }
 
-fn line_wrap(width: usize, data: &str) -> Vec<Cow<str>> {
+fn line_wrap(width: usize, data: &str) -> Vec<Cow<'_, str>> {
     let options = Options::new(width).break_words(false);
     let data_wrap = wrap(data, options);
     return data_wrap;
 }
 
-fn text_style<'a, F>(line: &Cow<str>, mut spans: Vec<Span<'a>>, mut current_style: Style, app: &App, mut on_color_change: F) -> Vec<Span<'a>> where F: FnMut(&str, &str) {
+fn text_style<'a, F>(
+    line: &Cow<str>,
+    mut spans: Vec<Span<'a>>,
+    mut current_style: Style,
+    app: &App,
+    mut on_color_change: F,
+) -> Vec<Span<'a>>
+where
+    F: FnMut(&str, &str),
+{
     let mut text = String::new();
     let mut chars = line.chars().peekable();
     let mut styles = StyleState::default();
@@ -77,21 +94,21 @@ fn text_style<'a, F>(line: &Cow<str>, mut spans: Vec<Span<'a>>, mut current_styl
                     text.clear();
                 }
                 styles.italic = !styles.italic;
-               }
+            }
             '\u{1F}' => {
                 if !text.is_empty() {
                     spans.push(Span::styled(text.clone(), styles.as_style(current_style)));
                     text.clear();
                 }
                 styles.underline = !styles.underline;
-                }
+            }
             '\u{2}' => {
                 if !text.is_empty() {
                     spans.push(Span::styled(text.clone(), styles.as_style(current_style)));
                     text.clear();
                 }
                 styles.bold = !styles.bold;
-              }
+            }
             '\u{3}' => {
                 let mut fg_code = String::new();
                 let mut bg_code = String::new();
@@ -101,11 +118,11 @@ fn text_style<'a, F>(line: &Cow<str>, mut spans: Vec<Span<'a>>, mut current_styl
                     if fg1.is_digit(10) {
                         fg_code.push(chars.next().unwrap());
 
-                    if let Some(&next_char) = chars.peek() {
-                        if next_char.is_digit(10) {
-                            fg_code.push(chars.next().unwrap());
+                        if let Some(&next_char) = chars.peek() {
+                            if next_char.is_digit(10) {
+                                fg_code.push(chars.next().unwrap());
+                            }
                         }
-                    }
                     } else {
                         fg_code.push('1');
                         fg_code.push('4');
@@ -154,7 +171,6 @@ fn text_style<'a, F>(line: &Cow<str>, mut spans: Vec<Span<'a>>, mut current_styl
                 if let Some(bg_color) = parse_color_code(app, "99") {
                     current_style = current_style.bg(bg_color);
                 }
-
             }
             _ => {
                 text.push(c);
@@ -162,21 +178,21 @@ fn text_style<'a, F>(line: &Cow<str>, mut spans: Vec<Span<'a>>, mut current_styl
         }
     }
     if !text.is_empty() {
-        spans.push(Span::styled(text.to_owned(), styles.as_style(current_style)));
+        spans.push(Span::styled(
+            text.to_owned(),
+            styles.as_style(current_style),
+        ));
     }
     spans
 }
 
-pub fn chat_style(app: &App, server_id: String, channel_id: String) -> Vec<Line> {
-
+pub fn chat_style(app: &App, server_id: String, channel_id: String) -> Vec<Line<'_>> {
     let mut chat_lines: Vec<Line> = Vec::new();
 
     if let Some(server) = app.server_list.get(&server_id) {
         if let Some(channel) = server.channels.get(&channel_id) {
-
             for (sender, line) in channel.chat_list.clone() {
                 //let (sender, line) = lines;
-
 
                 let nick_width = 10;
 
@@ -195,7 +211,7 @@ pub fn chat_style(app: &App, server_id: String, channel_id: String) -> Vec<Line>
                 if on == true {
                     wrap_width = (app.w as usize / 2) - 6 - prefix.len();
                 } else {
-                    wrap_width = app.w as usize-4 - prefix.len();
+                    wrap_width = app.w as usize - 4 - prefix.len();
                 }
 
                 let (tr, tg, tb) = app.style_txt;
@@ -204,21 +220,22 @@ pub fn chat_style(app: &App, server_id: String, channel_id: String) -> Vec<Line>
                 let data_wrap = line_wrap(wrap_width, &line);
 
                 for (i, line) in data_wrap.iter().enumerate() {
-
                     let mut spans = Vec::new();
                     // Add the prefix span to the start of this line EG Nick with spacing
                     if i == 0 {
                         let (hr, hg, hb) = app.style_highlight;
                         spans.push(Span::styled(
                             prefix.clone(),
-                            Style::default().fg(Color::Rgb(hr, hg, hb)).add_modifier(Modifier::BOLD),
+                            Style::default()
+                                .fg(Color::Rgb(hr, hg, hb))
+                                .add_modifier(Modifier::BOLD),
                         ));
                     } else {
                         // Add blank prefix of the same width for alignment
                         spans.push(Span::raw(" ".repeat(prefix.len())));
                     }
 
-                    let spans = text_style(line, spans, current_style, app, |_,_| {});
+                    let spans = text_style(line, spans, current_style, app, |_, _| {});
                     chat_lines.push(Line::from(spans));
                 }
             }
@@ -228,7 +245,11 @@ pub fn chat_style(app: &App, server_id: String, channel_id: String) -> Vec<Line>
     return chat_lines;
 }
 
-pub fn visible_prompt_and_cursor_offset<'a>(prompt: &'a str, max_width: usize, app: &mut App) -> (Vec<Span<'a>>, usize) {
+pub fn visible_prompt_and_cursor_offset<'a>(
+    prompt: &'a str,
+    max_width: usize,
+    app: &mut App,
+) -> (Vec<Span<'a>>, usize) {
     // TRACK SELECTORS from parsed color codes
     let mut fg_selector = 0;
     let mut bg_selector = 0;
@@ -238,8 +259,17 @@ pub fn visible_prompt_and_cursor_offset<'a>(prompt: &'a str, max_width: usize, a
 
     let visible_cursor_index = app.character_index.clamp(0, visible_len);
 
-    let style = Style::new().fg(Color::Rgb(app.style_txt.0, app.style_txt.1, app.style_txt.2));
-    let styled_spans = text_style(&Cow::Borrowed(prompt),Vec::new(),style,app, |fg_code: &str, bg_code: &str| {
+    let style = Style::new().fg(Color::Rgb(
+        app.style_txt.0,
+        app.style_txt.1,
+        app.style_txt.2,
+    ));
+    let styled_spans = text_style(
+        &Cow::Borrowed(prompt),
+        Vec::new(),
+        style,
+        app,
+        |fg_code: &str, bg_code: &str| {
             fg_selector = fg_code.parse::<usize>().unwrap_or(0);
             bg_selector = bg_code.parse::<usize>().unwrap_or(0);
         },
@@ -258,7 +288,9 @@ pub fn visible_prompt_and_cursor_offset<'a>(prompt: &'a str, max_width: usize, a
     let mut byte_start = stripped.len();
     for (i, c) in stripped.char_indices().rev() {
         let w = UnicodeWidthChar::width(c).unwrap_or(0);
-        if width + w > max_width { break; }
+        if width + w > max_width {
+            break;
+        }
         width += w;
         byte_start = i;
     }
@@ -266,20 +298,19 @@ pub fn visible_prompt_and_cursor_offset<'a>(prompt: &'a str, max_width: usize, a
     let visible_char_start = stripped[..byte_start].chars().count();
 
     let cursor_offset = if visible_cursor_index >= visible_char_start {
-    stripped.chars()
-        .skip(visible_char_start)
-        .take(visible_cursor_index - visible_char_start)
-        .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
-        .sum()
+        stripped
+            .chars()
+            .skip(visible_char_start)
+            .take(visible_cursor_index - visible_char_start)
+            .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+            .sum()
     } else {
         0
     };
 
-
     let mut visible_spans = Vec::new();
     let mut total_char_pos = 0; // Tracks visible characters seen.
     let mut chars_needed = stripped[byte_start..].chars().count();
-    
 
     for span in &styled_spans {
         let s = span.content.as_ref();
@@ -315,4 +346,3 @@ pub fn visible_prompt_and_cursor_offset<'a>(prompt: &'a str, max_width: usize, a
 
     (visible_spans, cursor_offset)
 }
-
