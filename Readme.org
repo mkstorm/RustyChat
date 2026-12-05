@@ -10,6 +10,7 @@
   - [[#private-message-buffer][Private message buffer]]
   - [[#theming-using-rgb][Theming using Rgb]]
   - [[#autoconnect][Autoconnect]]
+  - [[#identification][Identification]]
   - [[#twitch-chat-connection][Twitch Chat connection]]
   - [[#individual-server-nicks][Individual server Nicks]]
   - [[#user-list][User list]]
