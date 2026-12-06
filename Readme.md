@@ -30,13 +30,13 @@ There is only one prompt so when in split view use tab to change the active "win
 **Channel/server list**
 There is a channel/server list to see what is connect to or joined.
 It is indicated with a ">".
-[[/Images/channels.png]]
+![image](/Images/channels.png)
 
 **In prompt styling**
-When you are writing a message in the prompt you kan style the message with: Bold/Italic/underline and color,
+When you are writing a message in the prompt you can style the message with: Bold/Italic/underline and color,
 and it shows directly in the prompt and of course in the chat window when sent.
 Input mode is indicated top right of prompt
-[[/Images/input.png]]
+![image][/Images/input.png)
 
 **Private message buffer**
 If you recieve a private message you will see the message in your current active channel, as well as a new channel with the nickname of the sender
@@ -65,15 +65,15 @@ The application also tracks each channels users. So far it is only showing modes
 The channel list displays a notification "!" when something have happened and it is not the current active channel.
 It doesnt show notifications for "Status", as it is usually generic server responses.
 
-[[/Images/notification.png]]
+![image](/Images/notification.png)
 
 **List command**
 If you use the List command (Or Alis in libera chat), a popup with show with the list response, and it can be scrolled using PGup and PGdown.
-[[/Images/list.png]]
+![image](/Images/list.png)
 
 **Menu**
 In the top bar there is a Menu for Help, User and channel overview
-[[/Images/menu.png]]
+![image](/Images/menu.png)
 
 **Chat/prompt history**
 Use PgUp and Pgdown to scroll chat history, 500 lines are saved, though they are per instance and is not persistent.
