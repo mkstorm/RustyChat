@@ -1,8 +1,10 @@
 // stream.rs
-use tokio::{net::TcpStream, io::{AsyncBufReadExt, AsyncWriteExt, BufReader}};
-use tokio::sync::mpsc;
 use std::collections::HashMap;
-
+use tokio::sync::mpsc;
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpStream,
+};
 
 pub struct ConnectionHandle {
     pub tx: mpsc::UnboundedSender<ConnCommand>,
@@ -27,7 +29,15 @@ pub struct StreamManager {
 }
 
 impl StreamManager {
-    pub async fn connect(&mut self, server_id: ServerId, addr: String, net_tx: mpsc::UnboundedSender<(ServerId, NetEvent)>, nick: String, real: String, oauth: String) -> bool{
+    pub async fn connect(
+        &mut self,
+        server_id: ServerId,
+        addr: String,
+        net_tx: mpsc::UnboundedSender<(ServerId, NetEvent)>,
+        nick: String,
+        real: String,
+        oauth: String,
+    ) -> bool {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let net_tx2 = net_tx.clone();
         let sid = server_id.clone();
@@ -35,7 +45,10 @@ impl StreamManager {
             let stream = match TcpStream::connect(&addr).await {
                 Ok(s) => s,
                 Err(e) => {
-                    let _ = net_tx2.send((sid.clone(), NetEvent::Error(format!("Failed to connect: {e}"))));
+                    let _ = net_tx2.send((
+                        sid.clone(),
+                        NetEvent::Error(format!("Failed to connect: {e}")),
+                    ));
                     return;
                 }
             };
@@ -61,7 +74,7 @@ impl StreamManager {
                     Some(cmd) = rx.recv() => match cmd {
                         ConnCommand::SendLine(s) => {
                             let _ = w.write_all(s.as_bytes()).await;
-                            let _ = w.write_all(b"\r\n").await; 
+                            let _ = w.write_all(b"\r\n").await;
                         }
                         ConnCommand::Quit => break,
                     },
@@ -88,7 +101,7 @@ impl StreamManager {
         true
     }
 
-    pub fn send_line(&self, server_id: String, line:String) {
+    pub fn send_line(&self, server_id: String, line: String) {
         if let Some(conn) = self.conns.get(&server_id) {
             let _ = conn.tx.send(ConnCommand::SendLine(line));
         }
@@ -105,6 +118,4 @@ impl StreamManager {
             self.disconnect(&sid);
         }
     }
-
 }
-

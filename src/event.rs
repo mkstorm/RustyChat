@@ -1,20 +1,20 @@
 // event.rs
 use crate::app::App;
 use crate::app::Popup;
-use crate::config;
 use crate::app::ServerData;
+use crate::config;
 //use std::fs;
 use crate::app::ChannelData;
 //use crate::tui;
-use ratatui::text::Span;
-use crate::stream::{ServerId, NetEvent};
-use crossterm::event::{self, Event, KeyCode, KeyModifiers};
-use tokio::sync::mpsc::UnboundedSender;
-use regex::Regex;
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
-use textwrap::{wrap, Options};
 use crate::cursor;
+use crate::stream::{NetEvent, ServerId};
+use crossterm::event::{self, Event, KeyCode, KeyModifiers};
+use ratatui::text::Span;
+use regex::Regex;
+use std::collections::btree_map::Entry;
+use std::collections::BTreeMap;
+use textwrap::{wrap, Options};
+use tokio::sync::mpsc::UnboundedSender;
 
 pub enum AppEvent {
     InputEdit(char),
@@ -38,58 +38,86 @@ pub async fn input_event_loop(sender: UnboundedSender<AppEvent>) {
     loop {
         if event::poll(std::time::Duration::from_millis(66)).unwrap() {
             match event::read().unwrap() {
-                Event::Resize(nw, nh ) => {
-                    if sender.send(AppEvent::Resize(nw, nh)).is_err() { break; }
-                }
-                Event::Key(key) => {
-                    match key.code {
-                        KeyCode::Char(c) => {
-                            if key.modifiers.contains(KeyModifiers::CONTROL) && CTRL_KEYS.contains(&c) {
-                                if sender.send(AppEvent::StyleSwitch(c)).is_err() { break; }
-                            } else {
-                                if sender.send(AppEvent::InputEdit(c)).is_err() { break; }
-                            }
-                        }
-                        KeyCode::Left => {
-                           if sender.send(AppEvent::KeyLeft).is_err() { break; }
-                        }
-                        KeyCode::Right => {
-                           if sender.send(AppEvent::KeyRight).is_err() { break; }
-                        }
-                        KeyCode::Backspace => {
-                            if sender.send(AppEvent::InputBackspace).is_err() { break; }
-                        }
-                        KeyCode::Delete => {
-                            if sender.send(AppEvent::InputDelete).is_err() { break; }
-                        }
-                        KeyCode::Enter => {
-                            if sender.send(AppEvent::InputSend).is_err() { break; }
-                        }
-                        KeyCode::F(_) => {
-                            if sender.send(AppEvent::Popup(key.code)).is_err() { break; }
-                        }
-                        KeyCode::Up => {
-                            if sender.send(AppEvent::PromptHistory(key.code)).is_err() { break; }
-                        }
-                        KeyCode::Down => {
-                            if sender.send(AppEvent::PromptHistory(key.code)).is_err() { break; }
-                        }
-                        KeyCode::Esc => {
-                            if sender.send(AppEvent::InputEscape).is_err() { break; }
-                        }
-                        KeyCode::PageUp => {
-                            if sender.send(AppEvent::ListHistory(key.code)).is_err() { break; }
-                        }
-                        KeyCode::PageDown => {
-                            if sender.send(AppEvent::ListHistory(key.code)).is_err() { break; }
-                        }
-                        KeyCode::Tab => {
-                            if sender.send(AppEvent::SplitSwap).is_err() { break; }
-                        }
-                        _ => {}
+                Event::Resize(nw, nh) => {
+                    if sender.send(AppEvent::Resize(nw, nh)).is_err() {
+                        break;
                     }
                 }
-            _ => {}
+                Event::Key(key) => match key.code {
+                    KeyCode::Char(c) => {
+                        if key.modifiers.contains(KeyModifiers::CONTROL) && CTRL_KEYS.contains(&c) {
+                            if sender.send(AppEvent::StyleSwitch(c)).is_err() {
+                                break;
+                            }
+                        } else {
+                            if sender.send(AppEvent::InputEdit(c)).is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    KeyCode::Left => {
+                        if sender.send(AppEvent::KeyLeft).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Right => {
+                        if sender.send(AppEvent::KeyRight).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Backspace => {
+                        if sender.send(AppEvent::InputBackspace).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Delete => {
+                        if sender.send(AppEvent::InputDelete).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Enter => {
+                        if sender.send(AppEvent::InputSend).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::F(_) => {
+                        if sender.send(AppEvent::Popup(key.code)).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Up => {
+                        if sender.send(AppEvent::PromptHistory(key.code)).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Down => {
+                        if sender.send(AppEvent::PromptHistory(key.code)).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Esc => {
+                        if sender.send(AppEvent::InputEscape).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::PageUp => {
+                        if sender.send(AppEvent::ListHistory(key.code)).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::PageDown => {
+                        if sender.send(AppEvent::ListHistory(key.code)).is_err() {
+                            break;
+                        }
+                    }
+                    KeyCode::Tab => {
+                        if sender.send(AppEvent::SplitSwap).is_err() {
+                            break;
+                        }
+                    }
+                    _ => {}
+                },
+                _ => {}
             }
         } else {
             if sender.is_closed() {
@@ -100,10 +128,14 @@ pub async fn input_event_loop(sender: UnboundedSender<AppEvent>) {
 }
 
 // For main loop to use:
-pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mpsc::UnboundedSender<(ServerId, NetEvent)>) {
+pub async fn handle_input(
+    app: &mut App,
+    ev: AppEvent,
+    net_tx: &tokio::sync::mpsc::UnboundedSender<(ServerId, NetEvent)>,
+) {
     match ev {
-        AppEvent::InputEdit(c) => { 
-            //app.prompt.push(c); 
+        AppEvent::InputEdit(c) => {
+            //app.prompt.push(c);
             //tui::enter_char(c, app);
             cursor::enter_char(app, c);
         }
@@ -122,13 +154,15 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 's' => {
                     app.prompt.push('\u{1D}');
                     if app.input_mode.contains(&Span::from("N")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         //app.input_mode.remove(Span::from("N "));
                     }
                     if app.input_mode.contains(&Span::from("I")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("I")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("I"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         app.input_mode.push(Span::from("N"));
@@ -143,13 +177,15 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 'b' => {
                     app.prompt.push('\u{2}');
                     if app.input_mode.contains(&Span::from("N")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         //app.input_mode.remove(Span::from("N "));
                     }
                     if app.input_mode.contains(&Span::from("B")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("B")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("B"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         //app.input_mode.remove("I ");
@@ -164,14 +200,15 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 'k' => {
                     app.prompt.push('\u{3}');
                     if app.input_mode.contains(&Span::from("N")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         //app.input_mode.remove(Span::from("N "));
                     }
                     if app.input_mode.contains(&Span::from("C")) {
                         //if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("I")) {
-                            //app.input_mode.remove(idx);
+                        //app.input_mode.remove(idx);
                         //}
                         //app.input_mode.remove("I ");
                     } else {
@@ -185,13 +222,15 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 'u' => {
                     app.prompt.push('\u{1F}');
                     if app.input_mode.contains(&Span::from("N")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("N"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         //app.input_mode.remove(Span::from("N "));
                     }
                     if app.input_mode.contains(&Span::from("U")) {
-                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("U")) {
+                        if let Some(idx) = app.input_mode.iter().position(|s| *s == Span::from("U"))
+                        {
                             app.input_mode.remove(idx);
                         }
                         app.input_mode.push(Span::from("N"));
@@ -220,13 +259,13 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
             if *toggle == true {
                 if app.active_server == *server_left && app.active_channel == *left {
                     //app.chat_pos = 0;
-                    app.active_server = server_right.to_string() ;
+                    app.active_server = server_right.to_string();
                     app.active_channel = right.to_string();
                     if let Some(server) = app.server_list.get(&server_right.clone()) {
                         app.active_nick = server.nick.clone();
                     }
                 } else {
-                   // app.chat_pos = 0;
+                    // app.chat_pos = 0;
                     app.active_server = server_left.to_string();
                     app.active_channel = left.to_string();
                     if let Some(server) = app.server_list.get(&server_left.clone()) {
@@ -256,7 +295,7 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                     //Handle Down
                     if app.prompt_pos == app.prompt_list.len() {
                         //
-                    } else if app.prompt_list.len() == app.prompt_pos +1 {
+                    } else if app.prompt_list.len() == app.prompt_pos + 1 {
                         app.prompt.clear();
                         //tui::reset_cursor(app);
                         cursor::reset_cursor(app);
@@ -284,24 +323,30 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                     } else {
                         if let Some(server) = app.server_list.get_mut(&app.active_server) {
                             if let Some(channel) = server.channels.get_mut(&app.active_channel) {
-                                
-                                let raw_lines: Vec<&str> = channel.chat_list.iter().map(|(_, line)| line.as_str()).collect(); 
+                                let raw_lines: Vec<&str> = channel
+                                    .chat_list
+                                    .iter()
+                                    .map(|(_, line)| line.as_str())
+                                    .collect();
                                 let wrap_width;
                                 //chat window horizontal "linewrap"
                                 let (on, _, _, _, _) = app.split;
                                 if on == true {
                                     wrap_width = (app.w as usize / 2) - 6 - 12;
                                 } else {
-                                    wrap_width = app.w as usize-4 - 12;
+                                    wrap_width = app.w as usize - 4 - 12;
                                 }
 
                                 let wrap_options = Options::new(wrap_width).break_words(false);
-                                let wrapped_lines: Vec<String> = raw_lines.iter()
-                                  .flat_map(|line| wrap(line, &wrap_options))
+                                let wrapped_lines: Vec<String> = raw_lines
+                                    .iter()
+                                    .flat_map(|line| wrap(line, &wrap_options))
                                     .map(|cow| cow.into_owned())
                                     .collect();
-                                
-                                if channel.chat_pos == wrapped_lines.len().saturating_sub(app.h as usize - 6) {
+
+                                if channel.chat_pos
+                                    == wrapped_lines.len().saturating_sub(app.h as usize - 6)
+                                {
                                     //Strop Scroll
                                 } else {
                                     channel.chat_pos = channel.chat_pos.saturating_add(1);
@@ -313,7 +358,12 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 KeyCode::PageDown => {
                     //Handle PageDown
                     if app.popup == Popup::List {
-                        if app.list_pos >= app.list_response.len().saturating_sub(((app.h as usize * 70) / 100) - 1) {
+                        if app.list_pos
+                            >= app
+                                .list_response
+                                .len()
+                                .saturating_sub(((app.h as usize * 70) / 100) - 1)
+                        {
                             //Stop Scrolling
                         } else {
                             app.list_pos = app.list_pos.saturating_add(1);
@@ -324,10 +374,12 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                             if let Some(channel) = server.channels.get(&app.active_channel) {
                                 let user_length = channel.user_list.len();
 
-                                if app.menu_pos >= user_length.saturating_sub(((app.h as usize * 70) / 100) - 1) {
+                                if app.menu_pos
+                                    >= user_length.saturating_sub(((app.h as usize * 70) / 100) - 1)
+                                {
                                     //Stop Scrolloing
                                 } else {
-                                  app.menu_pos = app.menu_pos.saturating_add(1);
+                                    app.menu_pos = app.menu_pos.saturating_add(1);
                                 }
                             };
                         };
@@ -342,15 +394,15 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 _ => {}
             }
         }
-        AppEvent::InputBackspace => { 
+        AppEvent::InputBackspace => {
             //tui::delete_char(app);
             cursor::delete_char(app);
         }
         AppEvent::InputDelete => {
             if app.character_index == app.prompt.len() {
-                } else if app.prompt.len() > 0 {
-                    app.prompt.remove(app.character_index);
-                }
+            } else if app.prompt.len() > 0 {
+                app.prompt.remove(app.character_index);
+            }
         }
         AppEvent::InputEscape => {
             app.popup = Popup::None;
@@ -360,131 +412,126 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                 app.list_response.clear();
             }*/
         }
-        AppEvent::Resize(nw, nh) => { 
+        AppEvent::Resize(nw, nh) => {
             app.w = nw;
             app.h = nh;
         }
-        AppEvent::Popup(key) => {
-            match key {
-                KeyCode::F(1) => {
-                    if app.popup == Popup::Help {
-                        app.popup = Popup::None;
-                        app.active_tab = usize::MAX;
-                    } else {
-                        app.popup = Popup::Help;
-                        app.active_tab = 0;
-                    }
-                },
-                KeyCode::F(2) => {
-                    if app.popup == Popup::User {
-                        app.popup = Popup::None;
-                        app.active_tab = usize::MAX;
-                    } else {
-                        app.popup = Popup::User;
-                        app.active_tab = 1;
-                        app.menu_pos = 0;
-                    }
-                },
-                KeyCode::F(3) => {
-                    if app.popup == Popup::Channel {
-                        app.popup = Popup::None;
-                        app.active_tab = usize::MAX;
-                    } else {
-                        app.popup = Popup::Channel;
-                        app.active_tab = 2;
-                    }
-                },
-                _ => {},
+        AppEvent::Popup(key) => match key {
+            KeyCode::F(1) => {
+                if app.popup == Popup::Help {
+                    app.popup = Popup::None;
+                    app.active_tab = usize::MAX;
+                } else {
+                    app.popup = Popup::Help;
+                    app.active_tab = 0;
+                }
             }
-
-        }
+            KeyCode::F(2) => {
+                if app.popup == Popup::User {
+                    app.popup = Popup::None;
+                    app.active_tab = usize::MAX;
+                } else {
+                    app.popup = Popup::User;
+                    app.active_tab = 1;
+                    app.menu_pos = 0;
+                }
+            }
+            KeyCode::F(3) => {
+                if app.popup == Popup::Channel {
+                    app.popup = Popup::None;
+                    app.active_tab = usize::MAX;
+                } else {
+                    app.popup = Popup::Channel;
+                    app.active_tab = 2;
+                }
+            }
+            _ => {}
+        },
         AppEvent::InputSend => {
             let line = app.prompt.clone();
             app.prompt_list.push(line.clone());
             app.prompt_pos = app.prompt_list.len();
             if !line.is_empty() {
                 match &line {
-                    s if s.to_uppercase().starts_with("/TWITCH_CONNECT") => {
-                        //Handle Tiwtch Connection
-                        let tw_serv = "irc.chat.twitch.tv";
-                        let tw_port = ":6667";
-                        //match fs::read_to_string("oauth") {
-                        //    Ok(n) => {
-                        let (tw_nick, oauth) = config::read_twitch();
-                        if oauth == "Error" {
-                            app.chat_bounds(tw_nick.to_owned(), app.active_server.clone(), app.active_channel.clone(), "ERROR".to_string());
-                        } else {
-                                //let mut oauth_iter = n.lines();
-                                //let tw_nick = oauth_iter.next().unwrap_or(&app.active_nick.to_string()).to_string();
-                                //let oauth = oauth_iter.next().unwrap_or("");
-                                
-                            if app.stream_mgr.connect(tw_serv.to_string().clone(), tw_serv.to_owned() + tw_port, net_tx.clone(), tw_nick.clone(), app.real.clone(), oauth.to_string()).await {
-                                match app.server_list.entry(tw_serv.to_string().clone()) {
-                                    Entry::Occupied(o) => o.into_mut(),
-                                    Entry::Vacant(v) => {
-                                    // Create a new HashMap with the "Status" channel already inserted
-                                        let mut channels = BTreeMap::new();
-                                        channels.insert("Status".to_string(), ChannelData::default());
-                                        v.insert(ServerData {
-                                            channels,
-                                            nick: tw_nick.clone(),
-                                        })
-                                    }
-                                };
-                                app.active_server = tw_serv.to_string().clone();
-                                app.active_channel = "Status".to_string();
-                                app.active_nick = tw_nick.to_string();
-                                if let Some(server) =  app.server_list.get_mut(&mut app.active_server) {
-                                    if let Some(channel) = server.channels.get_mut(&app.active_channel) {
-                                        channel.chat_list.push(("System".to_string(), String::from(format!("<connecting to {}>", tw_serv.to_owned() + tw_port))));
-                                    }
-                                }
-                            }
-                        }
-                                //}
-                                //Err(_) => {
-                                //    app.chat_bounds("Error found!".to_owned(), app.active_server.clone(), app.active_channel.clone(), "ERROR".to_string());
-                                //}
-                            //}
-                    }
                     s if s.to_uppercase().starts_with("/CONNECT") => {
-                        let port = ":6667".to_string();
-                        let mut server_id: String = "".to_string();
-                        let mut addr:String = "".to_string();
-                        let re = Regex::new(r"^/connect\s+([^\s:]+)(?::(\d+))?$").unwrap();
-                        if re.is_match(&line) {
-                            let conn = re.captures(&line).unwrap();
-                            let serv_group = conn.get(1).map_or("", |m| m.as_str());
-                            let port_group = conn.get(2).map_or("", |m| m.as_str());
-                            server_id = serv_group.to_string();
-                            if port_group.is_empty() {
-                                addr = serv_group.to_string() + &port;
+                        let mut cmd_input = s.split_whitespace();
+                        cmd_input.next(); // Skip "connect"
+                        let connection = if cmd_input.next().unwrap_or("") == "twitch" {
+                            //Handle Tiwtch Connection
+                            let tw_serv = "irc.chat.twitch.tv";
+                            let tw_port = "6667";
+                            //match fs::read_to_string("oauth") {
+                            //    Ok(n) => {
+                            let (tw_nick, oauth) = config::read_twitch();
+                            if oauth == "Error" {
+                                app.chat_bounds(
+                                    tw_nick.to_owned(),
+                                    app.active_server.clone(),
+                                    app.active_channel.clone(),
+                                    "ERROR".to_string(),
+                                );
+                                None
                             } else {
-                                addr = serv_group.to_string() + ":" + &port_group;
+                                Some((tw_serv.to_string(), tw_port.to_string(), tw_nick, oauth))
                             }
-                        }
- 
-                        if app.stream_mgr.connect(server_id.clone(), addr.to_string(), net_tx.clone(), app.active_nick.clone(), app.real.clone(), "".to_string()).await {
-                            match app.server_list.entry(server_id.clone()) {
+                        } else {
+                            let re = Regex::new(r"^/connect\s+([^\s:]+)(?::(\d+))?$").unwrap();
+                            let Some(conn) = re.captures(&line) else {
+                                return;
+                            };
+
+                            let serv = conn.get(1).unwrap().as_str().to_string();
+                            let port = conn.get(2).map_or("6667", |m| m.as_str()).to_string();
+
+                            Some((serv, port, app.active_nick.clone(), "".to_string()))
+                        };
+
+                        let Some((serv, port, nick, auth)) = connection else {
+                            return;
+                        };
+
+                        let addr = format!("{}:{}", serv, port);
+
+                        if app
+                            .stream_mgr
+                            .connect(
+                                serv.clone(),
+                                addr.clone(),
+                                net_tx.clone(),
+                                nick.clone(),
+                                app.real.clone(),
+                                auth,
+                            )
+                            .await
+                        {
+                            match app.server_list.entry(serv.to_string().clone()) {
                                 Entry::Occupied(o) => o.into_mut(),
                                 Entry::Vacant(v) => {
-                                // Create a new HashMap with the "Status" channel already inserted
+                                    // Create a new HashMap with the "Status" channel already inserted
                                     let mut channels = BTreeMap::new();
                                     channels.insert("Status".to_string(), ChannelData::default());
                                     v.insert(ServerData {
                                         channels,
-                                        nick: app.active_nick.clone(),
+                                        nick: nick.clone(),
                                     })
                                 }
                             };
-                            app.active_server = server_id.clone();
+                            app.active_server = serv.to_string().clone();
                             app.active_channel = "Status".to_string();
-                            if let Some(server) =  app.server_list.get_mut(&mut app.active_server) {
-                                if let Some(channel) = server.channels.get_mut(&app.active_channel) {
-                                    channel.chat_list.push(("System".to_string(),String::from(format!("<connecting to {}>", addr))));
+                            app.active_nick = nick.to_string();
+                            if let Some(server) = app.server_list.get_mut(&mut app.active_server) {
+                                if let Some(channel) = server.channels.get_mut(&app.active_channel)
+                                {
+                                    channel.chat_list.push((
+                                        "System".to_string(),
+                                        String::from(format!(
+                                            "<connecting to {}>",
+                                            serv.to_owned() + ":" + &port
+                                        )),
+                                    ));
                                 }
                             }
-                        } 
+                        }
                     }
                     s if s.to_uppercase().starts_with("/QUIT") => {
                         app.quit();
@@ -498,23 +545,48 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                             app.stream_mgr.disconnect(server_id);
                             app.server_list.remove(server_id);
                             //app.chat_bounds(server_id.to_string(), "System".to_string(), "Status".to_string(), "test".to_string());
-                            let (on, left_server, left_chan, right_server, right_chan) = app.split.clone();
+                            let (on, left_server, left_chan, right_server, right_chan) =
+                                app.split.clone();
                             if on {
                                 if server_id == left_server {
                                     if app.active_server == left_server {
-                                        app.split = (true, "System".to_string(), "Status".to_string(), right_server.clone(), right_chan.clone());
+                                        app.split = (
+                                            true,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                            right_server.clone(),
+                                            right_chan.clone(),
+                                        );
                                         app.active_server = "System".to_string();
                                         app.active_channel = "Status".to_string();
                                     } else {
-                                        app.split = (true, "System".to_string(), "Status".to_string(), right_server.clone(), right_chan.clone());
+                                        app.split = (
+                                            true,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                            right_server.clone(),
+                                            right_chan.clone(),
+                                        );
                                     }
                                 } else if server_id == right_server {
                                     if app.active_server == right_server {
-                                        app.split = (true, left_server, left_chan, "System".to_string(), "Status".to_string());
+                                        app.split = (
+                                            true,
+                                            left_server,
+                                            left_chan,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                        );
                                         app.active_server = "System".to_string();
                                         app.active_channel = "Status".to_string();
-                                    } else  {
-                                        app.split = (true, left_server, left_chan, "System".to_string(), "Status".to_string());
+                                    } else {
+                                        app.split = (
+                                            true,
+                                            left_server,
+                                            left_chan,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                        );
                                     }
                                 }
                             } else {
@@ -523,33 +595,53 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                                     app.active_channel = "Status".to_string();
                                 }
                             }
-                        }                        
+                        }
                     }
                     s if s.to_uppercase().starts_with("/JOIN #") => {
                         let prompt_command = line[1..line.len()].to_owned();
-                        if app.active_server!= "System" {
-                            app.stream_mgr.send_line(app.active_server.clone(), prompt_command);
+                        if app.active_server != "System" {
+                            app.stream_mgr
+                                .send_line(app.active_server.clone(), prompt_command);
                         } else {
-                            app.chat_bounds("Error Not Connected to a server".to_owned(), "System".to_string(), "Status".to_string(), "ERROR".to_string());
+                            app.chat_bounds(
+                                "Error Not Connected to a server".to_owned(),
+                                "System".to_string(),
+                                "Status".to_string(),
+                                "ERROR".to_string(),
+                            );
                         }
                     }
                     s if s.to_uppercase().starts_with("/PART") => {
                         let prompt_write = line[1..].to_string();
                         if line.contains('#') {
-                            app.stream_mgr.send_line(app.active_server.clone(), prompt_write);
+                            app.stream_mgr
+                                .send_line(app.active_server.clone(), prompt_write);
                         }
                         if let Some(server) = app.server_list.get_mut(&app.active_server) {
                             if server.channels.contains_key(&line[6..]) {
                                 server.channels.remove(&line[6..]);
-                                
-                                let (on, left_server, left_chan, right_server, right_chan) = app.split.clone();
+
+                                let (on, left_server, left_chan, right_server, right_chan) =
+                                    app.split.clone();
                                 if on {
                                     if app.active_channel == &line[6..] {
-                                        app.split = (true, "System".to_string(), "Status".to_string(), right_server, right_chan);
+                                        app.split = (
+                                            true,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                            right_server,
+                                            right_chan,
+                                        );
                                         app.active_server = "System".to_string();
                                         app.active_channel = "Status".to_string();
                                     } else if app.active_channel == right_chan {
-                                        app.split = (true, left_server, left_chan, "System".to_string(), "Status".to_string());
+                                        app.split = (
+                                            true,
+                                            left_server,
+                                            left_chan,
+                                            "System".to_string(),
+                                            "Status".to_string(),
+                                        );
                                         app.active_server = "System".to_string();
                                         app.active_channel = "Status".to_string();
                                     }
@@ -557,22 +649,33 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                                     if app.active_channel == &line[6..] {
                                         app.active_server = "System".to_string();
                                         app.active_channel = "Status".to_string();
+                                    }
                                 }
-                            }
                                 //app.active_server = "System".to_string();
                                 //app.active_channel = "Status".to_string();
                             } else {
-                                app.chat_bounds("Channel Not Joined".to_string(), app.active_server.clone(), app.active_channel.clone(), "Error".to_string())
+                                app.chat_bounds(
+                                    "Channel Not Joined".to_string(),
+                                    app.active_server.clone(),
+                                    app.active_channel.clone(),
+                                    "Error".to_string(),
+                                )
                             }
                         }
                     }
                     s if s.to_uppercase().starts_with("/NICK") => {
                         if app.active_server != "System" {
                             let prompt_command = line[1..line.len()].to_owned();
-                            app.stream_mgr.send_line(app.active_server.clone(), prompt_command);
+                            app.stream_mgr
+                                .send_line(app.active_server.clone(), prompt_command);
                         } else {
                             app.active_nick = line[6..].to_string();
-                            app.chat_bounds("You're now known as ".to_owned() + &app.active_nick, "System".to_string(), "Status".to_string(), "NICK".to_string())
+                            app.chat_bounds(
+                                "You're now known as ".to_owned() + &app.active_nick,
+                                "System".to_string(),
+                                "Status".to_string(),
+                                "NICK".to_string(),
+                            )
                         }
                     }
                     s if s.to_uppercase().starts_with("/MSG") => {
@@ -581,7 +684,9 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                             let _ = input.next();
                             let nick = input.next();
                             let msg_pos = line.find(nick.unwrap_or(""));
-                            let mut msg = line[msg_pos.unwrap_or(0) as usize + nick.unwrap_or("").len()..].to_string();
+                            let mut msg = line
+                                [msg_pos.unwrap_or(0) as usize + nick.unwrap_or("").len()..]
+                                .to_string();
 
                             while let Some(start) = msg.find("\\u{") {
                                 if let Some(end) = msg[start..].find('}') {
@@ -604,19 +709,36 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                                 }
                             }
 
-                            let prompt_write = "PRIVMSG ".to_owned() + &nick.unwrap_or("") + " :" + &msg;
-                            app.stream_mgr.send_line(app.active_server.clone(), prompt_write);
-                            app.chat_bounds(msg.clone(), app.active_server.clone(), app.active_channel.clone(), app.active_nick.clone());
-                            app.chat_bounds(msg.clone(), app.active_server.clone(), nick.unwrap_or("").to_string(), app.active_nick.clone());
+                            let prompt_write =
+                                "PRIVMSG ".to_owned() + &nick.unwrap_or("") + " :" + &msg;
+                            app.stream_mgr
+                                .send_line(app.active_server.clone(), prompt_write);
+                            app.chat_bounds(
+                                msg.clone(),
+                                app.active_server.clone(),
+                                app.active_channel.clone(),
+                                app.active_nick.clone(),
+                            );
+                            app.chat_bounds(
+                                msg.clone(),
+                                app.active_server.clone(),
+                                nick.unwrap_or("").to_string(),
+                                app.active_nick.clone(),
+                            );
                         } else {
-                            app.chat_bounds("Error Not Connected, or wrong server".to_owned(), "System".to_string(), "Status".to_string(), "Error".to_string())
+                            app.chat_bounds(
+                                "Error Not Connected, or wrong server".to_owned(),
+                                "System".to_string(),
+                                "Status".to_string(),
+                                "Error".to_string(),
+                            )
                         }
-
                     }
                     s if s.to_uppercase().starts_with("/SWAP") => {
                         let swap_nr: &str = &s[6..];
                         if let Ok(nr) = swap_nr.parse::<usize>() {
-                            let mut channel_lines: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+                            let mut channel_lines: (Vec<String>, Vec<String>) =
+                                (Vec::new(), Vec::new());
 
                             for (outer_key, inner_map) in &app.server_list {
                                 //channel_lines.push(Line::from(outer_key.to_owned()));
@@ -624,15 +746,24 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                                     channel_lines.1.push(format!("{}", inner_key));
                                     channel_lines.0.push(format!("{}", outer_key));
                                 }
-
                             }
                             if nr < channel_lines.0.len() {
-                                app.split = (false, String::new(),String::new(),String::new(),String::new());
+                                app.split = (
+                                    false,
+                                    String::new(),
+                                    String::new(),
+                                    String::new(),
+                                    String::new(),
+                                );
                                 app.active_server = channel_lines.0[nr].clone();
                                 app.active_channel = channel_lines.1[nr].clone();
-                                if let Some(server) = app.server_list.get_mut(&channel_lines.0[nr].clone()) {
+                                if let Some(server) =
+                                    app.server_list.get_mut(&channel_lines.0[nr].clone())
+                                {
                                     app.active_nick = server.nick.clone();
-                                    if let Some(channel) = server.channels.get_mut(&channel_lines.1[nr].clone()) {
+                                    if let Some(channel) =
+                                        server.channels.get_mut(&channel_lines.1[nr].clone())
+                                    {
                                         channel.chat_pos = 0;
                                         channel.notification = false;
                                     }
@@ -643,41 +774,58 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                     s if s.to_uppercase().starts_with("/SPLIT") => {
                         let center_byte = &s.find('-');
                         let nr_left: &str = &s[7..center_byte.unwrap_or(7)];
-                        let nr_right: &str = &s[center_byte.unwrap_or(0)+1..];
- 
-                        if let (Ok(left), Ok(right)) = (nr_left.parse::<usize>(), nr_right.parse::<usize>()) {
-                            let mut channel_lines: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+                        let nr_right: &str = &s[center_byte.unwrap_or(0) + 1..];
+
+                        if let (Ok(left), Ok(right)) =
+                            (nr_left.parse::<usize>(), nr_right.parse::<usize>())
+                        {
+                            let mut channel_lines: (Vec<String>, Vec<String>) =
+                                (Vec::new(), Vec::new());
 
                             for (outer_key, inner_map) in &app.server_list {
                                 for (inner_key, _data) in &inner_map.channels {
-                                    channel_lines.1.push(format!("{}",inner_key));
-                                    channel_lines.0.push(format!("{}",outer_key));
+                                    channel_lines.1.push(format!("{}", inner_key));
+                                    channel_lines.0.push(format!("{}", outer_key));
                                 }
                             }
                             if left < channel_lines.0.len() && right < channel_lines.0.len() {
-                                app.split = (true, channel_lines.0[left].clone(), channel_lines.1[left].clone(), channel_lines.0[right].clone(), channel_lines.1[right].clone());
+                                app.split = (
+                                    true,
+                                    channel_lines.0[left].clone(),
+                                    channel_lines.1[left].clone(),
+                                    channel_lines.0[right].clone(),
+                                    channel_lines.1[right].clone(),
+                                );
                                 app.active_server = channel_lines.0[left].clone();
                                 app.active_channel = channel_lines.1[left].clone();
-                                if let Some(server) = app.server_list.get_mut(&channel_lines.0[left].clone()) {
+                                if let Some(server) =
+                                    app.server_list.get_mut(&channel_lines.0[left].clone())
+                                {
                                     app.active_nick = server.nick.clone();
-                                    if let Some(channel) = server.channels.get_mut(&channel_lines.1[left].clone()) {
+                                    if let Some(channel) =
+                                        server.channels.get_mut(&channel_lines.1[left].clone())
+                                    {
                                         channel.chat_pos = 0;
                                         channel.notification = false;
                                     }
                                 }
-                                if let Some(server) = app.server_list.get_mut(&channel_lines.0[right].clone()) {
-                                    if let Some(channel) = server.channels.get_mut(&channel_lines.1[right].clone()) {
+                                if let Some(server) =
+                                    app.server_list.get_mut(&channel_lines.0[right].clone())
+                                {
+                                    if let Some(channel) =
+                                        server.channels.get_mut(&channel_lines.1[right].clone())
+                                    {
                                         channel.chat_pos = 0;
                                         channel.notification = false;
                                     }
                                 }
-
                             }
                         }
                     }
                     s if s.to_uppercase().starts_with("/") => {
                         let prompt_command = line[1..line.len()].to_owned();
-                        app.stream_mgr.send_line(app.active_server.clone(), prompt_command);
+                        app.stream_mgr
+                            .send_line(app.active_server.clone(), prompt_command);
                     }
                     _ => {
                         // process line, send, etc
@@ -703,11 +851,24 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
                                     break;
                                 }
                             }
-                            let prompt_write = "PRIVMSG ".to_owned() + &app.active_channel + " :" + &result;
-                            app.stream_mgr.send_line(app.active_server.clone(), prompt_write);
-                            app.chat_bounds(result.clone(), app.active_server.clone(), app.active_channel.clone(), app.active_nick.clone())
+                            let prompt_write =
+                                "PRIVMSG ".to_owned() + &app.active_channel + " :" + &result;
+                            app.stream_mgr
+                                .send_line(app.active_server.clone(), prompt_write);
+                            app.chat_bounds(
+                                result.clone(),
+                                app.active_server.clone(),
+                                app.active_channel.clone(),
+                                app.active_nick.clone(),
+                            )
                         } else {
-                            app.chat_bounds("Error currently not connected to a server or in a channel".to_owned(), "System".to_owned(), "Status".to_owned(), "Error".to_string());
+                            app.chat_bounds(
+                                "Error currently not connected to a server or in a channel"
+                                    .to_owned(),
+                                "System".to_owned(),
+                                "Status".to_owned(),
+                                "Error".to_string(),
+                            );
                         }
                     }
                 }
@@ -720,4 +881,3 @@ pub async fn handle_input(app: &mut App, ev: AppEvent, net_tx: &tokio::sync::mps
         }
     }
 }
-
