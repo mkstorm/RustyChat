@@ -474,6 +474,17 @@ pub async fn handle_input(
                             } else {
                                 Some((tw_serv.to_string(), tw_port.to_string(), tw_nick, oauth))
                             }
+                        /*} else if cmd_input.next().unwrap_or("") == "llm" {
+                        let llm_serv = "localhost";
+                        let llm_port = "11434/api/chat";
+                        let llm_nick = "testeren";
+                        let llm_auth = "";
+                        Some((
+                            llm_serv.to_string(),
+                            llm_port.to_string(),
+                            llm_nick.to_string(),
+                            llm_auth.to_string(),
+                        ))*/
                         } else {
                             let re = Regex::new(r"^/connect\s+([^\s:]+)(?::(\d+))?$").unwrap();
                             let Some(conn) = re.captures(&line) else {
