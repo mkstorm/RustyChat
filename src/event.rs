@@ -456,47 +456,50 @@ pub async fn handle_input(
                     s if s.to_uppercase().starts_with("/CONNECT") => {
                         let mut cmd_input = s.split_whitespace();
                         cmd_input.next(); // Skip "connect"
-                        let connection = if cmd_input.next().unwrap_or("") == "twitch" {
-                            //Handle Tiwtch Connection
-                            let tw_serv = "irc.chat.twitch.tv";
-                            let tw_port = "6667";
-                            //match fs::read_to_string("oauth") {
-                            //    Ok(n) => {
-                            let (tw_nick, oauth) = config::read_twitch();
-                            if oauth == "Error" {
-                                app.chat_bounds(
-                                    tw_nick.to_owned(),
-                                    app.active_server.clone(),
-                                    app.active_channel.clone(),
-                                    "ERROR".to_string(),
-                                );
-                                None
-                            } else {
-                                Some((tw_serv.to_string(), tw_port.to_string(), tw_nick, oauth))
+                        let connection = match cmd_input.next() {
+                            Some("twitch") => {
+                                //Handle Tiwtch Connection
+                                let tw_serv = "irc.chat.twitch.tv";
+                                let tw_port = "6667";
+                                //match fs::read_to_string("oauth") {
+                                //    Ok(n) => {
+                                let (tw_nick, oauth) = config::read_twitch();
+                                if oauth == "Error" {
+                                    app.chat_bounds(
+                                        tw_nick.to_owned(),
+                                        app.active_server.clone(),
+                                        app.active_channel.clone(),
+                                        "ERROR".to_string(),
+                                    );
+                                    None
+                                } else {
+                                    Some((tw_serv.to_string(), tw_port.to_string(), tw_nick, oauth))
+                                }
                             }
-                        /*} else if cmd_input.next().unwrap_or("") == "llm" {
-                        let llm_serv = "localhost";
-                        let llm_port = "11434/api/chat";
-                        let llm_nick = "testeren";
-                        let llm_auth = "";
-                        Some((
-                            llm_serv.to_string(),
-                            llm_port.to_string(),
-                            llm_nick.to_string(),
-                            llm_auth.to_string(),
-                        ))*/
-                        } else {
-                            let re = Regex::new(r"^/connect\s+([^\s:]+)(?::(\d+))?$").unwrap();
-                            let Some(conn) = re.captures(&line) else {
-                                return;
-                            };
+                            Some("llm") => {
+                                let llm_serv = "localhost";
+                                let llm_port = "11434";
+                                let llm_nick = "testeren";
+                                let llm_auth = "";
+                                Some((
+                                    llm_serv.to_string(),
+                                    llm_port.to_string(),
+                                    llm_nick.to_string(),
+                                    llm_auth.to_string(),
+                                ))
+                            }
+                            _ => {
+                                let re = Regex::new(r"^/connect\s+([^\s:]+)(?::(\d+))?$").unwrap();
+                                let Some(conn) = re.captures(&line) else {
+                                    return;
+                                };
 
-                            let serv = conn.get(1).unwrap().as_str().to_string();
-                            let port = conn.get(2).map_or("6667", |m| m.as_str()).to_string();
+                                let serv = conn.get(1).unwrap().as_str().to_string();
+                                let port = conn.get(2).map_or("6667", |m| m.as_str()).to_string();
 
-                            Some((serv, port, app.active_nick.clone(), "".to_string()))
+                                Some((serv, port, app.active_nick.clone(), "".to_string()))
+                            }
                         };
-
                         let Some((serv, port, nick, auth)) = connection else {
                             return;
                         };
